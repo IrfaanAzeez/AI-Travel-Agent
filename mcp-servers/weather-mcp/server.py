@@ -15,16 +15,19 @@ OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY")
 mcp = MCPServer ("Weather MCP Server")
 
 # Tool 1: Get current weather
-@mcp.tool("get_current_weather")
 
-def get_current_weather(city: str, country:str) -> str:
+@mcp.tool("get_current_weather")
+def get_current_weather(city: str, country: str) -> dict:
     """
     Get Current Weather information for a given city and country.
     """
     if not OPENWEATHER_API_KEY:
-        return "Error: OpenWeather API key not found"
+        return {
+            "error": "OpenWeather API key not found"
+        }
 
     url = "https://api.openweathermap.org/data/2.5/weather"
+
     params = {
         "q": f"{city},{country}",
         "appid": OPENWEATHER_API_KEY,
@@ -34,26 +37,38 @@ def get_current_weather(city: str, country:str) -> str:
     try:
         response = requests.get(url, params=params, timeout=15)
         response.raise_for_status()
+
         data = response.json()
+
         temperature = data["main"]["temp"]
         feels_like = data["main"]["feels_like"]
         humidity = data["main"]["humidity"]
         description = data["weather"][0]["description"]
 
-        return (
-            f"Current weather in {city}, {country}:\n"
-            f"Temperature: {temperature}°C\n"
-            f"Feels Like: {feels_like}°C\n"
-            f"Conditions: {description}\n"
-            f"Humidity: {humidity}%"
-            
-        )
+        return {
+            "city": city,
+            "country": country,
+            "temperature": temperature,
+            "feels_like": feels_like,
+            "conditions": description,
+            "humidity": humidity
+        }
+
     except requests.exceptions.HTTPError as e:
-        return f"Weather API error: {e.response.status_code}. Check the city and country names."
+        return {
+            "error": f"Weather API error: {e.response.status_code}. Check the city and country names."
+        }
+
     except requests.exceptions.RequestException as e:
-        return  f"Network error while retrieving weather: {e}"
+        return {
+            "error": f"Network error while retrieving weather: {e}"
+        }
+
     except (KeyError, IndexError, ValueError):
-        return "Error: Unexpected weather data received from the API."
+        return {
+            "error": "Unexpected weather data received from the API."
+        }
+
 
 # Tool 2: Get weather forecast
 @mcp.tool("get_weather_forecast")

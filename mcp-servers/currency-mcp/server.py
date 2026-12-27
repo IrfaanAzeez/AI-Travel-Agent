@@ -59,23 +59,27 @@ def get_currency_code(
      except ValueError as e:
         return f"Error: {str(e)}"
          
+
 @mcp.tool("convert_currency")
 def convert_currency(
-    departure_currency:str,
-    destination_currency:str,
-    amount:float = 1000
+    departure_currency: str,
+    destination_currency: str,
+    amount: float = 1000
 ) -> str:
-    """Convert an amount from departure currency to destination currency."""
+    """Convert currencies and return forward and reverse exchange rates."""
 
     if not API_KEY:
         return "Error: ExchangeRate-API key not found."
-    
+
     if amount <= 0:
         return "Error: Amount must be greater than zero."
 
+    departure_currency = departure_currency.upper()
+    destination_currency = destination_currency.upper()
+
     url = (
         f"https://v6.exchangerate-api.com/v6/"
-        f"{API_KEY}/latest/{departure_currency.upper()}"
+        f"{API_KEY}/latest/{departure_currency}"
     )
 
     try:
@@ -84,41 +88,44 @@ def convert_currency(
         data = response.json()
 
         if data.get("result") != "success":
-             return f"Exchange rate API error: {data.get('error-type', 'Unknown error')}"
+            return (
+                f"Exchange rate API error: "
+                f"{data.get('error-type', 'Unknown error')}"
+            )
 
         rates = data.get("conversion_rates", {})
 
-        destination_currency = destination_currency.upper()
-
         if destination_currency not in rates:
-             return f"Error: Exchange rate for {destination_currency} not found."
+            return (
+                f"Error: Exchange rate for "
+                f"{destination_currency} not found."
+            )
 
-        exchange_rate = rates[destination_currency]
+        # Get the forward exchange rate.
+        forward_rate = rates[destination_currency]
 
-        # Calculate reverse exchange rate
-        reverse_rate = 1 / exchange_rate
+        # Calculate the reverse exchange rate.
+        reverse_rate = 1 / forward_rate
 
-        # Calculate converted amount
-        converted_amount = amount * exchange_rate
+        # Calculate the converted amount.
+        converted_amount = amount * forward_rate
 
+        # Create a structured response with fixed JSON keys.
         result = {
-            "departure_currency": departure_currency.upper(),
+            "departure_currency": departure_currency,
             "destination_currency": destination_currency,
-
-            f"forward_exchange_rate: {departure_currency.upper()} to {destination_currency}": exchange_rate,
-
-            f"reverse_exchange_rate: {destination_currency} to {departure_currency.upper()}": round(reverse_rate, 6),
-
             "original_amount": amount,
             "converted_amount": round(converted_amount, 2),
-
+            "forward_rate": forward_rate,
+            "reverse_rate": round(reverse_rate, 6),
             "conversion_date": data.get("time_last_update_utc")
         }
 
         return json.dumps(result, indent=2)
-    
+
     except requests.exceptions.RequestException as e:
         return f"Network error while retrieving exchange rates: {e}"
+
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")
